@@ -36,17 +36,32 @@
 // 中身はすべてリンクの # の後ろ（サーバーには送られない）。
 // #to=<相手の数字の ID>&name=<相手の名前>&t=<文>
 (function () {
-  var p = new URLSearchParams(location.hash.slice(1));
-  var text = p.get("t") || "", to = p.get("to") || "", name = p.get("name") || "";
+  var text = "";
   var $ = function (id) { return document.getElementById(id); };
-  if (!text || !/^\d+$/.test(to)) {
-    $("text").innerHTML = '<span class="err">リンクの中身が足りません。</span>';
-    $("go").style.display = $("copy").style.display = "none";
-    return;
+
+  // Safari でこのページが開いたままだと、別の人のリンクを押しても # の後ろが変わるだけで
+  // 読み直しが起きず、前の文が残る（2026-12-05 社長「初めて踏んだ時に文章が更新されてない時がある」）。
+  // なので、開いた時・# が変わった時・戻ってきた時のたびに、# の後ろから描き直す
+  function render() {
+    var p = new URLSearchParams(location.hash.slice(1));
+    var to = p.get("to") || "", name = p.get("name") || "";
+    text = p.get("t") || "";
+    $("msg").textContent = "";
+    var ok = text && /^\d+$/.test(to);
+    $("go").style.display = $("copy").style.display = ok ? "" : "none";
+    $("to").textContent = ok && name ? name + " さんへ" : "";
+    document.title = ok && name ? name + " さんへの DM" : "コピーして開く";
+    if (!ok) {
+      $("text").innerHTML = '<span class="err">リンクの中身が足りません。</span>';
+      return;
+    }
+    $("text").textContent = text;
+    $("go").href = "https://x.com/messages/compose?recipient_id=" + to;
+    window.scrollTo(0, 0);
   }
-  $("text").textContent = text;
-  if (name) { $("to").textContent = name + " さんへ"; document.title = name + " さんへの DM"; }
-  $("go").href = "https://x.com/messages/compose?recipient_id=" + to;
+  render();
+  window.addEventListener("hashchange", render);
+  window.addEventListener("pageshow", render);
 
   function copy() {
     // iPhone でも押した瞬間に確実に写せるよう、同期のコピーを先にやる
